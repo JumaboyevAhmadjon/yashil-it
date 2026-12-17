@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Hisobotlar{% endblock %}
+
+{% block content %}
+<h1>Energiya sarfi hisoboti</h1>
+
+<div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px; margin-bottom: 20px;">
+    <form method="GET" class="form form-inline" style="margin: 0;">
+        <label>Boshlanish sanasi
+            <input type="date" name="boshlanish" value="{{ boshlanish }}">
+        </label>
+        <label>Tugash sanasi
+            <input type="date" name="tugash" value="{{ tugash }}">
+        </label>
+        <button type="submit">Filtrlash</button>
+    </form>
+    <div>
+        <a href="{{ url_for('excel_export', boshlanish=boshlanish, tugash=tugash) }}" class="card-green" style="padding: 10px 16px; border-radius: 6px; text-decoration: none; font-weight: 600; display: inline-block; border: 1px solid var(--yashil);">Excelga yuklab olish (.xlsx)</a>
+    </div>
+</div>
+
+<div class="cards">
+    <div class="card">
+        <span class="card-label">Jami energiya sarfi</span>
+        <span class="card-value">{{ jami }} kWh</span>
+        <span class="card-hint">~ {{ jami_som }} so'm</span>
+    </div>
+    <div class="card card-green">
+        <span class="card-label">CO₂ emissiyasi</span>
+        <span class="card-value">{{ jami_co2 }} kg</span>
+    </div>
+</div>
+
+<div class="jadval-o-ram"><table class="data-table">
+    <thead>
+        <tr>
+            <th>Sana</th>
+            <th>Qurilma</th>
+            <th>Ish soati</th>
+            <th>Energiya (kWh)</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for log in loglar %}
+        <tr>
+            <td>{{ log.sana }}</td>
+            <td>{{ log.qurilma_nomi }}</td>
+            <td>{{ log.ish_soati }}</td>
+            <td>{{ "%.3f"|format(log.energiya_kwh) }}</td>
+        </tr>
+        {% else %}
+        <tr>
+            <td colspan="4" style="text-align: center; color: #778;">Tanlangan davr uchun ma'lumot topilmadi.</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table></div>
+{% endblock %}

@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Admin kirish{% endblock %}
+
+{% block content %}
+<div class="panel" style="max-width: 420px; margin: 32px auto;">
+    <h2>Admin kirish</h2>
+    <p style="color: var(--matn-2); margin-top: -6px;">Bu bo'lim faqat administrator uchun. Qurilmani ulash uchun
+        <a href="{{ url_for('ulash') }}">shu yerga</a> o'ting — login kerak emas.</p>
+    {% if error %}<p class="xato-xabar" role="alert">{{ error }}</p>{% endif %}
+    <form method="POST" class="form" style="flex-direction: column; align-items: stretch;">
+        <label>Login
+            <input type="text" name="login" required autocomplete="username" autofocus>
+        </label>
+        <label>Parol
+            <input type="password" name="parol" required autocomplete="current-password">
+        </label>
+        <button type="submit">Kirish</button>
+    </form>
+</div>
+{% endblock %}

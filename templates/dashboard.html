@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Bosh sahifa{% endblock %}
+
+{% block content %}
+<h1>Umumiy holat</h1>
+
+{% if stat.jami_energiya > 100 %}
+<div style="background: var(--xavf-och); border-left: 4px solid var(--xavf); padding: 14px; border-radius: 8px; margin-bottom: 20px;">
+    <strong>Ogohlantirish:</strong> Jami energiya sarfi yuqori me'yordan oshdi ({{ stat.jami_energiya }} kWh). Qurilmalar quvvatini va bo'sh turish vaqtlarini tekshiring!
+</div>
+{% endif %}
+
+<div class="cards">
+    <div class="card">
+        <span class="card-label">Jami energiya sarfi</span>
+        <span class="card-value">{{ stat.jami_energiya }} kWh</span>
+        <span class="card-hint">Taxminiy qiymat (~ {{ stat.jami_pul }} so'm, 1 kWh = {{ tarif }} so'm)</span>
+    </div>
+    <div class="card card-green">
+        <span class="card-label">CO₂ emissiyasi</span>
+        <span class="card-value">{{ stat.jami_co2 }} kg</span>
+    </div>
+    <div class="card">
+        <span class="card-label">Daraxt ekvivalenti</span>
+        <span class="card-value">{{ stat.daraxt_ekvivalenti }}</span>
+        <span class="card-hint">shuncha daraxt yiliga shu miqdor CO2 ni yutadi</span>
+    </div>
+    <div class="card">
+        <span class="card-label">Qurilmalar soni</span>
+        <span class="card-value">{{ stat.qurilmalar_soni }}</span>
+    </div>
+</div>
+
+<section class="panel">
+    <h2>So'nggi 7 kunlik energiya sarfi</h2>
+    <canvas id="energiyaChart" height="90"></canvas>
+</section>
+
+<section class="panel">
+    <h2>Tavsiyalar</h2>
+    <ul class="tavsiyalar-list">
+        {% for t in tavsiyalar %}
+        <li class="tavsiya tavsiya-{{ t.daraja }}">{{ t.matn }}</li>
+        {% endfor %}
+    </ul>
+</section>
+
+<script src="{{ url_for('static', filename='chart.umd.js') }}"></script>
+<script>
+    fetch("{{ url_for('api_chart_data') }}")
+        .then(response => response.json())
+        .then(data => {
+            const sanalar = data.map(item => item.sana.slice(5));
+            const qiymatlar = data.map(item => item.energiya);
+
+            new Chart(document.getElementById('energiyaChart'), {
+                type: 'bar',
+                data: {
+                    labels: sanalar,
+                    datasets: [{
+                        label: 'Energiya sarfi (kWh)',
+                        data: qiymatlar,
+                        backgroundColor: '#1f9d63'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: { legend: { display: false } }
+                }
+            });
+        });
+</script>
+{% endblock %}

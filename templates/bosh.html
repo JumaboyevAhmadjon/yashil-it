@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Bosh sahifa{% endblock %}
+
+{% block content %}
+<section class="hero">
+    <span class="belgi">Green IT · energiya monitoringi</span>
+    <h1>Qurilmangiz qancha energiya sarflayotganini ko'ring</h1>
+    <p>Havola orqali kirgan har bir qurilma ro'yxatdan o'tadi, quvvat sarfi jonli ko'rsatiladi,
+       administrator esa barcha ulangan qurilmalarni bir joyda kuzatadi.</p>
+    <div class="tugmalar">
+        <a class="tugma" href="{{ url_for('ulash') }}">Qurilmamni ulash</a>
+        <a class="tugma tugma-ikkinchi" href="{{ url_for('login') }}">Admin kirish</a>
+    </div>
+</section>
+
+<section class="qadamlar" aria-label="Qanday ishlaydi">
+    <div class="qadam"><h3>Ro'yxatdan o'ting</h3><p>Qurilma nomi va turini kiriting. Hisob yaratish yoki parol kerak emas.</p></div>
+    <div class="qadam"><h3>Sarfni ko'ring</h3><p>Batareya ma'lumotidan taxminiy quvvat (Watt), jami kWh va CO₂ jonli hisoblanadi.</p></div>
+    <div class="qadam"><h3>Administrator kuzatadi</h3><p>Barcha ulangan qurilmalar, ularning holati va sarfi umumiy panelda ko'rinadi.</p></div>
+</section>
+
+<section class="panel">
+    <h2>Aniqlik haqida ochiq gap</h2>
+    <p>Veb-sahifa qurilmaning haqiqiy quvvatini (Watt) o'lchay olmaydi — brauzer faqat batareya darajasini va
+       (Chrome/Edge da) qolgan vaqtni beradi. Shuning uchun bu yerdagi qiymatlar <strong>taxminiy</strong>:</p>
+    <ul>
+        <li><strong>Batareya asosida</strong> — sig'im × daraja ÷ qolgan vaqt. Zaryadkadan uzilgan noutbuk/telefonda ishlaydi.</li>
+        <li><strong>Namunaviy qiymat</strong> — zaryadda, batareyasiz yoki Firefox/Safari da qurilma turi bo'yicha o'rtacha son; u o'lchov emasligi alohida belgilanadi.</li>
+    </ul>
+    <p style="margin-bottom:0">Aniq o'lchov uchun kompyuterda ishlaydigan alohida dastur (agent) kerak — keyingi bosqichda qo'shiladi.</p>
+</section>
+
+{% if model %}
+<section class="panel">
+    <h2>Haqiqiy o'lchov namunasi</h2>
+    <p>Loyiha muallifining noutbukida Windows batareya sensori (haqiqiy Watt) va protsessor yuklamasi
+       birga o'lchandi. Shu o'lchovlardan hisoblash modeli qurildi:</p>
+    <p><code>Watt = {{ "%.2f"|format(model.a) }} + {{ "%.3f"|format(model.b) }} × CPU%</code></p>
+    <div class="statlar">
+        <div class="stat"><b>{{ model.nuqtalar }}</b><span>60 soniyalik oyna</span></div>
+        <div class="stat"><b>{{ "%.2f"|format(model.r2) }}</b><span>R² (moslik)</span></div>
+        <div class="stat"><b>{{ "%.1f"|format(model.loocv_mape) }}%</b><span>o'rtacha xato (LOOCV)</span></div>
+        <div class="stat"><b>{{ "%.1f"|format(model.rmse) }} W</b><span>RMSE</span></div>
+    </div>
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %}Ulangan qurilmalar{% endblock %}
+
+{% block content %}
+<h1>Ulangan qurilmalar</h1>
+<p style="color: var(--matn-2); margin-top: -8px;">Havola orqali ro'yxatdan o'tgan qurilmalar. Qiymatlar taxminiy; ma'lumot har 5 soniyada yangilanadi.
+   Havola: <code id="havola"></code></p>
+
+<div class="cards">
+    <div class="card card-green"><span class="card-label">Onlayn qurilmalar</span><span class="card-value" id="cOnlayn">—</span></div>
+    <div class="card"><span class="card-label">Hozirgi jami quvvat</span><span class="card-value" id="cWatt">—</span><span class="card-hint">faqat onlayn qurilmalar</span></div>
+    <div class="card"><span class="card-label">Jami energiya</span><span class="card-value" id="cKwh">—</span></div>
+    <div class="card"><span class="card-label">CO₂</span><span class="card-value" id="cCo2">—</span></div>
+</div>
+
+<div class="jadval-o-ram">
+    <table class="data-table">
+        <thead><tr><th>Holat</th><th>Nomi</th><th>Turi</th><th>Batareya</th><th>Quvvat</th><th>Manba</th><th>Jami kWh</th></tr></thead>
+        <tbody id="tanasi"><tr><td colspan="7" style="text-align:center; color: var(--matn-2)">Yuklanmoqda…</td></tr></tbody>
+    </table>
+</div>
+
+<section class="panel yashirin" id="grafikPanel" style="margin-top: 18px;">
+    <h2 id="grafikSarlavha">Quvvat tarixi</h2>
+    <div class="chart-quti"><canvas id="grafik"></canvas></div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='chart.umd.js') }}"></script>
+<script>
+(function () {
+    'use strict';
+    var tanlangan = null, grafik = null;
+    function $(id) { return document.getElementById(id); }
+    $('havola').textContent = location.origin + '/ulash';
+
+    function katak(tr, matn, sinf) {
+        var td = document.createElement('td');
+        td.textContent = matn; if (sinf) td.className = sinf;
+        tr.appendChild(td); return td;
+    }
+
+    function jadval(d) {
+        $('cOnlayn').textContent = d.onlayn_soni + ' / ' + d.qurilmalar.length;
+        $('cWatt').textContent = d.jami_watt.toFixed(1) + ' W';
+        $('cKwh').textContent = d.jami_kwh.toFixed(4) + ' kWh';
+        $('cCo2').textContent = (d.jami_co2 * 1000).toFixed(1) + ' g';
+        var tb = $('tanasi'); tb.textContent = '';
+        if (!d.qurilmalar.length) {
+            var tr0 = document.createElement('tr');
+            var td0 = katak(tr0, "Hali qurilma ulanmagan. Havolani yuboring — ro'yxatdan o'tgan qurilmalar shu yerda chiqadi.");
+            td0.colSpan = 7; td0.style.textAlign = 'center'; td0.style.color = 'var(--matn-2)';
+            tb.appendChild(tr0); return;
+        }
+        d.qurilmalar.forEach(function (q) {
+            var tr = document.createElement('tr');
+            tr.className = 'tanla' + (q.id === tanlangan ? ' tanlangan' : '');
+            var h = document.createElement('td');
+            var n = document.createElement('span'); n.className = 'nuqta' + (q.onlayn ? ' onlayn' : '');
+            h.appendChild(n); h.appendChild(document.createTextNode(q.onlayn ? 'Onlayn' : 'Oflayn'));
+            tr.appendChild(h);
+            katak(tr, q.nomi); katak(tr, q.turi);
+            katak(tr, q.foiz != null ? (q.foiz + ' %' + (q.zaryadda ? ' ⚡' : '')) : '—', 'num');
+            katak(tr, q.watt != null ? q.watt.toFixed(1) + ' W' : '—', 'num');
+            katak(tr, q.manba === 'batareya' ? 'batareya' : (q.manba === 'tur' ? 'namunaviy' : '—'));
+            katak(tr, q.jami_kwh.toFixed(5), 'num');
+            tr.addEventListener('click', function () { tanlangan = q.id; tarix(q); });
+            tb.appendChild(tr);
+        });
+    }
+
+    function tarix(q) {
+        fetch('/api/ulangan/' + q.id + '/tarix').then(function (r) { return r.json(); }).then(function (qatorlar) {
+            $('grafikPanel').classList.remove('yashirin');
+            $('grafikSarlavha').textContent = q.nomi + ' — quvvat tarixi';
+            if (typeof Chart === 'undefined') return;
+            if (grafik) grafik.destroy();
+            grafik = new Chart($('grafik'), {
+                type: 'line',
+                data: { labels: qatorlar.map(function (r) { return r.vaqt.slice(11, 19); }),
+                        datasets: [{ label: 'Quvvat (W)', data: qatorlar.map(function (r) { return r.watt; }),
+                                     borderColor: '#1f9d63', backgroundColor: 'rgba(31,157,99,0.15)', tension: .3, fill: true, pointRadius: 2 }] },
+                options: { responsive: true, maintainAspectRatio: false, animation: false,
+                           scales: { y: { beginAtZero: true }, x: { ticks: { maxTicksLimit: 6 } } },
+                           plugins: { legend: { display: false } } }
+            });
+        });
+    }
+
+    function yangila() {
+        fetch('/api/ulangan').then(function (r) {
+            if (r.status === 401) { location.href = '/login?next=/ulangan'; return null; }
+            return r.json();
+        }).then(function (d) { if (d) jadval(d); }).catch(function () {});
+    }
+    yangila(); setInterval(yangila, 5000);
+})();
+</script>
+{% endblock %}

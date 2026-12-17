@@ -1,0 +1,226 @@
+{% extends "base.html" %}
+{% block title %}Qurilmani ulash{% endblock %}
+
+{% block content %}
+<h1>Qurilmani ulash</h1>
+
+<!-- 1-qadam: ro'yxatdan o'tish -->
+<section class="panel" id="royxatBolim">
+    <h2>Qurilmangizni ro'yxatdan o'tkazing</h2>
+    <p id="apiOgoh" class="ogohlantirish yashirin"></p>
+    <form id="royxatForma" class="form" autocomplete="off">
+        <label>Qurilma nomi
+            <input type="text" id="nomi" maxlength="40" required placeholder="Masalan: Ustozning noutbuki">
+        </label>
+        <label>Turi
+            <select id="turi">
+                {% for t in turlar %}<option value="{{ t }}">{{ t }}</option>{% endfor %}
+            </select>
+        </label>
+        <label>Batareya sig'imi (Wh) — ixtiyoriy
+            <input type="number" id="sigim" min="3" max="200" step="1" placeholder="Bilmasangiz bo'sh qoldiring">
+        </label>
+        <button type="submit">Ro'yxatdan o'tish</button>
+    </form>
+    <p id="royxatXato" class="xato-xabar yashirin" role="alert"></p>
+    <p style="color: var(--matn-2); font-size: .88rem; margin-bottom: 0;">
+        Hech qanday shaxsiy ma'lumot yig'ilmaydi: faqat qurilma nomi, turi va batareya darajasi yuboriladi.
+        Eng yaxshi natija uchun noutbuk/telefonni zaryadkadan uzib, Chrome yoki Edge da oching.
+    </p>
+</section>
+
+<!-- 2-qadam: jonli ko'rsatkich -->
+<div id="jonliBolim" class="yashirin">
+    <div class="kattalik">
+        <section class="panel gauge-quti">
+            <h2 id="qurilmaNomi" style="margin-bottom:4px"></h2>
+            <svg class="gauge" viewBox="0 0 200 125" role="img" aria-label="Quvvat ko'rsatkichi">
+                <path class="iz" d="M 20 105 A 80 80 0 0 1 180 105" fill="none" stroke-width="16" stroke-linecap="round"/>
+                <path class="toldirish" id="gaugeYoy" d="M 20 105 A 80 80 0 0 1 180 105" fill="none" stroke-width="16"
+                      stroke-linecap="round" stroke-dasharray="251.33" stroke-dashoffset="251.33"/>
+                <text x="100" y="92" text-anchor="middle" class="katta" id="wattMatn">—</text>
+                <text x="100" y="114" text-anchor="middle" class="kichik">Watt (taxminiy)</text>
+            </svg>
+            <div class="holat-qator">
+                <span class="badge badge-faol" id="manbaBelgi">Kutilmoqda…</span>
+                <span class="badge badge-ochirilgan" id="zaryadBelgi"></span>
+            </div>
+            <p id="izoh" style="color: var(--matn-2); font-size: .88rem; margin: 12px 0 0;"></p>
+        </section>
+
+        <section class="panel">
+            <h2>Ko'rsatkichlar</h2>
+            <table class="mayda-jadval">
+                <tr><td>Batareya darajasi</td><td id="kFoiz">—</td></tr>
+                <tr><td>Jami energiya (ulanganidan beri)</td><td id="kKwh">—</td></tr>
+                <tr><td>CO₂ (taxminiy)</td><td id="kCo2">—</td></tr>
+                <tr><td>Oxirgi yangilanish</td><td id="kVaqt">—</td></tr>
+            </table>
+            <div class="chart-quti" style="margin-top:16px"><canvas id="grafik"></canvas></div>
+            <p style="margin: 14px 0 0;"><button type="button" class="tugma-xavf" id="ochirTugma">Qurilmani ro'yxatdan o'chirish</button></p>
+        </section>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='chart.umd.js') }}"></script>
+<script>
+(function () {
+    'use strict';
+    var TURLAR = {{ turlar|tojson }};           // {tur: [namunaviy_watt, standart_sigim]}
+    var KALIT = 'yashil_token';
+    var ORALIQ_MS = 5000;
+    var token = null, taymer = null, grafik = null;
+
+    function $(id) { return document.getElementById(id); }
+    function saqla(v) { try { v ? localStorage.setItem(KALIT, v) : localStorage.removeItem(KALIT); } catch (e) {} }
+    function yukla() { try { return localStorage.getItem(KALIT); } catch (e) { return null; } }
+
+    var batareyaBor = typeof navigator.getBattery === 'function';
+    if (!batareyaBor) {
+        $('apiOgoh').textContent = "Bu brauzer batareya ma'lumotini bermaydi (Firefox, Safari va iPhone shunday). " +
+            "Ro'yxatdan o'tish mumkin, lekin quvvat qurilma turi bo'yicha NAMUNAVIY qiymat bo'ladi. " +
+            "Haqiqiyroq natija uchun Chrome yoki Edge dan foydalaning.";
+        $('apiOgoh').classList.remove('yashirin');
+    }
+
+    // Standart sig'imni tanlangan turga qarab placeholder ga yozamiz
+    $('turi').addEventListener('change', function () {
+        var s = TURLAR[this.value] ? TURLAR[this.value][1] : 0;
+        $('sigim').placeholder = s ? ("Standart: " + s + " Wh") : "Batareyasiz — kerak emas";
+    });
+    $('turi').dispatchEvent(new Event('change'));
+
+    function xato(matn) {
+        var e = $('royxatXato');
+        e.textContent = matn; e.classList.toggle('yashirin', !matn);
+    }
+
+    $('royxatForma').addEventListener('submit', function (ev) {
+        ev.preventDefault(); xato('');
+        var tana = { nomi: $('nomi').value.trim(), turi: $('turi').value };
+        if ($('sigim').value) tana.sigim_wh = Number($('sigim').value);
+        fetch('/api/ulash/royxat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(tana) })
+            .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+            .then(function (x) {
+                if (!x.ok) { xato(x.d.xato || 'Xatolik yuz berdi'); return; }
+                token = x.d.token; saqla(token);
+                boshlash(tana.nomi);
+            })
+            .catch(function () { xato("Serverga ulanib bo'lmadi"); });
+    });
+
+    function batareyaOqi() {
+        if (!batareyaBor) return Promise.resolve({ foiz: null, zaryadda: false, qolgan_s: null });
+        return navigator.getBattery().then(function (b) {
+            return {
+                foiz: Math.round(b.level * 100),
+                zaryadda: !!b.charging,
+                qolgan_s: isFinite(b.dischargingTime) ? b.dischargingTime : null
+            };
+        }).catch(function () { return { foiz: null, zaryadda: false, qolgan_s: null }; });
+    }
+
+    function chiroyliMax(w) {   // ko'rsatkich shkalasi: 20 / 50 / 100 / 150
+        var variantlar = [20, 50, 100, 150];
+        for (var i = 0; i < variantlar.length; i++) if (w <= variantlar[i] * 0.9) return variantlar[i];
+        return 150;
+    }
+
+    function ko_rsat(d, o) {
+        var watt = d.tekis_watt != null ? d.tekis_watt : d.watt;
+        var YOY = 251.33;
+        $('wattMatn').textContent = watt.toFixed(1);
+        var ulush = Math.min(1, watt / chiroyliMax(watt));
+        $('gaugeYoy').setAttribute('stroke-dashoffset', String(YOY * (1 - ulush)));
+
+        var batareya = d.manba === 'batareya';
+        $('manbaBelgi').textContent = batareya ? "Batareya asosida (taxminiy)" : "Namunaviy qiymat (o'lchov emas)";
+        $('manbaBelgi').className = 'badge ' + (batareya ? 'badge-faol' : 'badge-tamirda');
+        $('zaryadBelgi').textContent = o.zaryadda ? 'Zaryadlanmoqda' : (o.foiz != null ? 'Batareyada' : '');
+
+        var izoh = '';
+        if (!batareyaBor) izoh = "Brauzer batareya ma'lumotini bermaydi, shuning uchun qurilma turi bo'yicha o'rtacha qiymat ko'rsatilmoqda.";
+        else if (o.zaryadda) izoh = "Qurilma zaryadlanmoqda — batareya sarfini o'lchab bo'lmaydi. Zaryadkani uzing, shunda taxminiy sarf hisoblanadi.";
+        else if (!batareya) izoh = "Brauzer qolgan vaqtni hali hisoblamadi. Zaryadkadan uzilgach 1–2 daqiqa kuting.";
+        else izoh = "Hisob: sig'im × batareya darajasi ÷ qolgan vaqt. Brauzer bahosi shovqinli, shuning uchun so'nggi 5 o'qish o'rtachasi olinadi.";
+        $('izoh').textContent = izoh;
+
+        $('kFoiz').textContent = o.foiz != null ? (o.foiz + ' %') : "noma'lum";
+        $('kKwh').textContent = d.jami_kwh.toFixed(5) + ' kWh';
+        $('kCo2').textContent = (d.co2_kg * 1000).toFixed(2) + ' g';
+        $('kVaqt').textContent = new Date().toLocaleTimeString();
+    }
+
+    function grafikQosh(vaqt, w) {
+        if (!grafik) return;
+        var L = grafik.data.labels, D = grafik.data.datasets[0].data;
+        if (L.length >= 60) { L.shift(); D.shift(); }
+        L.push(vaqt); D.push(w); grafik.update('none');
+    }
+
+    function tick() {
+        if (!token) return;
+        batareyaOqi().then(function (o) {
+            return fetch('/api/ulash/' + encodeURIComponent(token) + '/olchov', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(o)
+            }).then(function (r) {
+                if (r.status === 404) { qaytaRoyxat(); return null; }
+                if (!r.ok) return null;
+                return r.json().then(function (d) { return { d: d, o: o }; });
+            });
+        }).then(function (x) {
+            if (!x) return;
+            ko_rsat(x.d, x.o);
+            grafikQosh(new Date().toLocaleTimeString(), x.d.tekis_watt != null ? x.d.tekis_watt : x.d.watt);
+        }).catch(function () { /* tarmoq xatosi: keyingi urinishda qayta */ });
+    }
+
+    function qaytaRoyxat() {
+        clearInterval(taymer); token = null; saqla(null);
+        $('jonliBolim').classList.add('yashirin');
+        $('royxatBolim').classList.remove('yashirin');
+    }
+
+    function boshlash(nomi) {
+        $('royxatBolim').classList.add('yashirin');
+        $('jonliBolim').classList.remove('yashirin');
+        $('qurilmaNomi').textContent = nomi || '';
+        if (typeof Chart !== 'undefined' && !grafik) {
+            grafik = new Chart($('grafik'), {
+                type: 'line',
+                data: { labels: [], datasets: [{ label: 'Quvvat (W)', data: [], borderColor: '#1f9d63',
+                         backgroundColor: 'rgba(31,157,99,0.15)', tension: .3, fill: true, pointRadius: 2 }] },
+                options: { responsive: true, maintainAspectRatio: false, animation: false,
+                           scales: { y: { beginAtZero: true, title: { display: true, text: 'Watt' } },
+                                     x: { ticks: { maxTicksLimit: 6 } } },
+                           plugins: { legend: { display: false } } }
+            });
+        }
+        clearInterval(taymer);
+        tick();
+        taymer = setInterval(tick, ORALIQ_MS);
+    }
+
+    // Sahifa qayta ochilganda: saqlangan token bo'lsa, tarixni yuklab davom etamiz
+    var saqlangan = yukla();
+    if (saqlangan) {
+        fetch('/api/ulash/' + encodeURIComponent(saqlangan) + '/tarix').then(function (r) {
+            if (!r.ok) { saqla(null); return null; }
+            return r.json();
+        }).then(function (d) {
+            if (!d) return;
+            token = saqlangan;
+            boshlash(d.nomi);
+            d.tarix.forEach(function (n) { grafikQosh(n.vaqt.slice(11, 19), n.watt); });
+        });
+    }
+
+    $('ochirTugma').addEventListener('click', function () {
+        if (!token || !confirm("Qurilma ro'yxatdan o'chirilsin?")) return;
+        fetch('/api/ulash/' + encodeURIComponent(token) + '/ochirish', { method: 'POST' }).then(qaytaRoyxat);
+    });
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Qurilmani tahrirlash{% endblock %}
+
+{% block content %}
+<h1>Qurilmani tahrirlash</h1>
+
+<section class="panel">
+    <form method="POST" class="form">
+        <label>Nomi
+            <input type="text" name="nomi" value="{{ qurilma.nomi }}" required>
+        </label>
+        <label>Turi
+            <select name="turi" required>
+                <option value="Kompyuter" {% if qurilma.turi == 'Kompyuter' %}selected{% endif %}>Kompyuter</option>
+                <option value="Server" {% if qurilma.turi == 'Server' %}selected{% endif %}>Server</option>
+                <option value="Printer" {% if qurilma.turi == 'Printer' %}selected{% endif %}>Printer</option>
+                <option value="Proyektor" {% if qurilma.turi == 'Proyektor' %}selected{% endif %}>Proyektor</option>
+                <option value="Boshqa" {% if qurilma.turi == 'Boshqa' %}selected{% endif %}>Boshqa</option>
+            </select>
+        </label>
+        <label>Quvvati (Watt)
+            <input type="number" step="0.1" name="quvvat_watt" value="{{ qurilma.quvvat_watt }}" required>
+        </label>
+        <label>Bo'lim
+            <select name="bolim_id">
+                {% for b in bolimlar %}
+                <option value="{{ b.id }}" {% if qurilma.bolim_id == b.id %}selected{% endif %}>{{ b.nomi }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label>Holati
+            <select name="holati">
+                <option value="faol" {% if qurilma.holati == 'faol' %}selected{% endif %}>Faol</option>
+                <option value="tamirda" {% if qurilma.holati == 'tamirda' %}selected{% endif %}>Ta'mirda</option>
+                <option value="ochirilgan" {% if qurilma.holati == 'ochirilgan' %}selected{% endif %}>O'chirilgan</option>
+            </select>
+        </label>
+        <label style="flex-direction: row; align-items: center; gap: 8px; cursor: pointer;">
+            <input type="checkbox" name="is_local" {% if qurilma.is_local == 1 %}checked{% endif %} style="width: 18px; height: 18px;">
+            <span>Shu ishga tushirgan kompyuterim (Lokal CPU)</span>
+        </label>
+        <button type="submit">Saqlash</button>
+        <a href="{{ url_for('qurilmalar_royxati') }}" style="margin-left: 10px; text-decoration: none; color: #667;">Bekor qilish</a>
+    </form>
+</section>
+{% endblock %}

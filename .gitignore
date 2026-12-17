@@ -1,0 +1,7 @@
+venv/
+__pycache__/
+*.pyc
+yashil_it.db
+.env
+.idea/
+.vscode/

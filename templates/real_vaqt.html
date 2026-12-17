@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% block title %}Real vaqt kuzatuv{% endblock %}
+
+{% block content %}
+<h1>Real vaqt energiya kuzatuvi</h1>
+
+<div class="panel">
+    <p class="ogohlantirish">
+        Bu taxminiy o'lchov: CPU yuklamasiga asoslangan dasturiy hisoblash usuli
+        (haqiqiy Watt-metr emas). Batafsil: <code>monitor.py</code> fayliga qarang.
+    </p>
+    <label>Qurilmani tanlang:
+        <select id="qurilmaTanlash">
+            <option value="">-- tanlang --</option>
+            {% for q in qurilmalar %}
+            <option value="{{ q.id }}">{{ q.nomi }} ({{ q.quvvat_watt }} W nominal)</option>
+            {% endfor %}
+        </select>
+    </label>
+</div>
+
+<div class="cards" id="jonliKartalar" style="display:none;">
+    <div class="card card-green">
+        <span class="card-label">Joriy CPU yuklamasi</span>
+        <span class="card-value" id="cpuQiymat">-- %</span>
+    </div>
+    <div class="card card-green">
+        <span class="card-label">Taxminiy quvvat</span>
+        <span class="card-value" id="wattQiymat">-- W</span>
+    </div>
+    <div class="card">
+        <span class="card-label">Oxirgi yangilanish</span>
+        <span class="card-value" id="vaqtQiymat">--:--:--</span>
+    </div>
+</div>
+
+<section class="panel" id="grafikPanel" style="display:none;">
+    <h2>Jonli grafik (so'nggi o'lchovlar)</h2>
+    <canvas id="realVaqtChart" height="90"></canvas>
+</section>
+
+<script src="{{ url_for('static', filename='chart.umd.js') }}"></script>
+<script>
+let chart = null;
+let intervalId = null;
+const YANGILANISH_ORALIGI_MS = 3000; // 3 soniyada bir yangilanadi
+
+function grafikniYarat() {
+    const ctx = document.getElementById('realVaqtChart');
+    chart = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: [],
+            datasets: [{
+                label: 'Taxminiy quvvat (W)',
+                data: [],
+                borderColor: '#1f9d63',
+                backgroundColor: 'rgba(31,157,99,0.15)',
+                tension: 0.3,
+                fill: true
+            }]
+        },
+        options: {
+            responsive: true,
+            animation: false,
+            scales: { y: { beginAtZero: true } },
+            plugins: { legend: { display: false } }
+        }
+    });
+}
+
+function kartalarniYangila(natija) {
+    document.getElementById('cpuQiymat').textContent = natija.cpu_foiz + ' %';
+    document.getElementById('wattQiymat').textContent = natija.taxminiy_watt + ' W';
+    document.getElementById('vaqtQiymat').textContent = natija.vaqt;
+}
+
+function grafikkaQoshish(natija) {
+    if (chart.data.labels.length >= 20) {
+        chart.data.labels.shift();
+        chart.data.datasets[0].data.shift();
+    }
+    chart.data.labels.push(natija.vaqt);
+    chart.data.datasets[0].data.push(natija.taxminiy_watt);
+    chart.update();
+}
+
+function tarixniYuklash(qurilmaId) {
+    fetch(`/api/real-vaqt/${qurilmaId}/tarix`)
+        .then(r => r.json())
+        .then(tarix => {
+            tarix.forEach(item => {
+                const vaqtStr = item.vaqt.includes('T') ? item.vaqt.split('T')[1].slice(0, 8) : (item.vaqt.split(' ')[1] || item.vaqt);
+                chart.data.labels.push(vaqtStr);
+                chart.data.datasets[0].data.push(item.taxminiy_watt);
+            });
+            chart.update();
+        });
+}
+
+function kuzatishniBoshlash(qurilmaId) {
+    if (intervalId) clearInterval(intervalId);
+
+    document.getElementById('jonliKartalar').style.display = 'grid';
+    document.getElementById('grafikPanel').style.display = 'block';
+
+    if (chart) chart.destroy();
+    grafikniYarat();
+    tarixniYuklash(qurilmaId);
+
+    const yangilash = () => {
+        fetch(`/api/real-vaqt/${qurilmaId}`)
+            .then(r => r.json())
+            .then(natija => {
+                kartalarniYangila(natija);
+                grafikkaQoshish(natija);
+            });
+    };
+
+    yangilash(); // darhol birinchi o'qishni olish
+    intervalId = setInterval(yangilash, YANGILANISH_ORALIGI_MS);
+}
+
+document.getElementById('qurilmaTanlash').addEventListener('change', function () {
+    const qurilmaId = this.value;
+    if (qurilmaId) {
+        kuzatishniBoshlash(qurilmaId);
+    } else if (intervalId) {
+        clearInterval(intervalId);
+        document.getElementById('jonliKartalar').style.display = 'none';
+        document.getElementById('grafikPanel').style.display = 'none';
+    }
+});
+</script>
+{% endblock %}

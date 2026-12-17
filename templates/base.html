@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title>{% block title %}Yashil IT{% endblock %} — Yashil IT</title>
+    <script>
+        /* Sahifa chizilishidan oldin saqlangan mavzuni qo'llaymiz (miltillamasin) */
+        (function () {
+            try {
+                var t = localStorage.getItem('yashil_tema');
+                if (!t) t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+                document.documentElement.setAttribute('data-theme', t);
+            } catch (e) {}
+        })();
+    </script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    {% set ep = request.endpoint %}
+    <header class="navbar">
+        <a class="logo" href="{{ url_for('bosh') }}">Yashil <span>IT</span></a>
+        <nav aria-label="Asosiy menyu">
+            <a href="{{ url_for('bosh') }}" class="{{ 'faol' if ep == 'bosh' }}">Bosh sahifa</a>
+            <a href="{{ url_for('ulash') }}" class="{{ 'faol' if ep == 'ulash' }}">Qurilmani ulash</a>
+            {% if session.get('user') %}
+            <a href="{{ url_for('ulangan_sahifa') }}" class="{{ 'faol' if ep == 'ulangan_sahifa' }}">Ulangan qurilmalar</a>
+            <a href="{{ url_for('dashboard') }}" class="{{ 'faol' if ep == 'dashboard' }}">Panel</a>
+            <a href="{{ url_for('qurilmalar_royxati') }}" class="{{ 'faol' if ep in ('qurilmalar_royxati', 'qurilmani_tahrirlash') }}">Qurilmalar</a>
+            <a href="{{ url_for('real_vaqt_sahifa') }}" class="{{ 'faol' if ep == 'real_vaqt_sahifa' }}">Real vaqt</a>
+            <a href="{{ url_for('hisobotlar') }}" class="{{ 'faol' if ep == 'hisobotlar' }}">Hisobotlar</a>
+            <span class="foydalanuvchi">{{ session.get('user') }}</span>
+            <a href="{{ url_for('logout') }}" class="chiqish">Chiqish</a>
+            {% else %}
+            <a href="{{ url_for('login') }}" class="{{ 'faol' if ep == 'login' }}">Admin kirish</a>
+            {% endif %}
+            <button type="button" class="tema" id="temaTugma" aria-label="Yorug' / qorong'i rejim">Mavzu</button>
+        </nav>
+    </header>
+
+    <main class="container">
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer>
+        <p>Yashil IT — qurilmalarning energiya sarfini kuzatish tizimi. Ko'rsatilgan quvvat qiymatlari taxminiy.</p>
+    </footer>
+    <script>
+        document.getElementById('temaTugma').addEventListener('click', function () {
+            var r = document.documentElement;
+            var yangi = r.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+            r.setAttribute('data-theme', yangi);
+            try { localStorage.setItem('yashil_tema', yangi); } catch (e) {}
+        });
+    </script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

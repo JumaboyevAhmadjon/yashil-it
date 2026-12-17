@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Yashil IT{% endblock %} — Monitoring Tizimi</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <header class="navbar">
+        <div class="logo">🌱 Yashil IT Monitoring</div>
+        <nav>
+            <a href="{{ url_for('dashboard') }}">Bosh sahifa</a>
+            <a href="{{ url_for('qurilmalar_royxati') }}">Qurilmalar</a>
+            <a href="{{ url_for('hisobotlar') }}">Hisobotlar</a>
+        </nav>
+    </header>
+
+    <main class="container">
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer>
+        <p>Yashil IT Axborot Tizimi &mdash; Loyiha demo versiyasi</p>
+    </footer>
+</body>
+</html>

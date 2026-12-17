@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Hisobotlar{% endblock %}
+
+{% block content %}
+<h1>Energiya sarfi hisoboti</h1>
+
+<form method="GET" class="form form-inline">
+    <label>Boshlanish sanasi
+        <input type="date" name="boshlanish" value="{{ boshlanish }}">
+    </label>
+    <label>Tugash sanasi
+        <input type="date" name="tugash" value="{{ tugash }}">
+    </label>
+    <button type="submit">Filtrlash</button>
+</form>
+
+<div class="cards">
+    <div class="card">
+        <span class="card-label">Tanlangan davr uchun jami</span>
+        <span class="card-value">{{ jami }} kWh</span>
+    </div>
+    <div class="card card-green">
+        <span class="card-label">CO₂ emissiyasi</span>
+        <span class="card-value">{{ jami_co2 }} kg</span>
+    </div>
+</div>
+
+<table class="data-table">
+    <thead>
+        <tr>
+            <th>Sana</th>
+            <th>Qurilma</th>
+            <th>Ish soati</th>
+            <th>Energiya (kWh)</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for log in loglar %}
+        <tr>
+            <td>{{ log.sana }}</td>
+            <td>{{ log.qurilma_nomi }}</td>
+            <td>{{ log.ish_soati }}</td>
+            <td>{{ "%.3f"|format(log.energiya_kwh) }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}

@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}Qurilmalar{% endblock %}
+
+{% block content %}
+<h1>Qurilmalar ro'yxati</h1>
+
+<div class="jadval-o-ram"><table class="data-table">
+    <thead>
+        <tr>
+            <th>Nomi</th>
+            <th>Turi</th>
+            <th>Bo'lim</th>
+            <th>Quvvati (W)</th>
+            <th>Jami sarf (kWh)</th>
+            <th>Turi / Agent</th>
+            <th>Holati</th>
+            <th>Amallar</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for q in qurilmalar %}
+        <tr>
+            <td>{{ q.nomi }}</td>
+            <td>{{ q.turi }}</td>
+            <td>{{ q.bolim_nomi or '-' }}</td>
+            <td>{{ q.quvvat_watt }}</td>
+            <td>{{ "%.2f"|format(q.jami_energiya) }}</td>
+            <td>
+                {% if q.is_local == 1 %}
+                <span class="badge badge-faol">Lokal agent</span>
+                {% elif q.olchov_turi == 'tarmoq' %}
+                <span class="badge badge-faol">Havola orqali</span>
+                {% else %}
+                <span class="badge badge-ochirilgan">Simulyatsiya</span>
+                {% endif %}
+            </td>
+            <td><span class="badge badge-{{ q.holati }}">{{ q.holati }}</span></td>
+            <td>
+                <a href="{{ url_for('qurilmani_tahrirlash', id=q.id) }}" style="font-weight: 600; margin-right: 10px;">Tahrirlash</a>
+                <form method="POST" action="{{ url_for('qurilmani_ochirish', id=q.id) }}" class="satr-forma" onsubmit="return confirm('Haqiqatan ham o\'chirmoqchimisiz?')">
+                    <button type="submit" class="tugma-xavf">O'chirish</button>
+                </form>
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table></div>
+
+<section class="panel">
+    <h2>Yangi qurilma qo'shish</h2>
+    <form method="POST" action="{{ url_for('qurilma_qoshish') }}" class="form">
+        <label>Nomi
+            <input type="text" name="nomi" required placeholder="Masalan: Mening Noutbukim">
+        </label>
+        <label>Turi
+            <select name="turi" required>
+                <option value="Kompyuter">Kompyuter</option>
+                <option value="Server">Server</option>
+                <option value="Printer">Printer</option>
+                <option value="Proyektor">Proyektor</option>
+                <option value="Boshqa">Boshqa</option>
+            </select>
+        </label>
+        <label>Quvvati (Watt)
+            <input type="number" step="0.1" name="quvvat_watt" required placeholder="120">
+        </label>
+        <label>Bo'lim
+            <select name="bolim_id">
+                {% for b in bolimlar %}
+                <option value="{{ b.id }}">{{ b.nomi }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label>Holati
+            <select name="holati">
+                <option value="faol">Faol</option>
+                <option value="tamirda">Ta'mirda</option>
+                <option value="ochirilgan">O'chirilgan</option>
+            </select>
+        </label>
+        <label style="flex-direction: row; align-items: center; gap: 8px; cursor: pointer;">
+            <input type="checkbox" name="is_local" style="width: 18px; height: 18px;">
+            <span>Shu ishga tushirgan kompyuterim (Lokal CPU)</span>
+        </label>
+        <button type="submit">Qo'shish</button>
+    </form>
+</section>
+{% endblock %}
